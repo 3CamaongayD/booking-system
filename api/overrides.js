@@ -9,15 +9,21 @@ module.exports = async (req, res) => {
 
   try {
     if (req.method === 'GET') {
+      // The grid needs to know which slots are blocked, so this stays public —
+      // but cash_amount is revenue, so only admins see the figures.
+      const isAdmin = checkAdmin(req);
       const rows = await sql`SELECT * FROM overrides ORDER BY date, hour`;
-      return res.status(200).json(rows.map(r => ({
-        id: r.id,
-        courtId: r.court_id,
-        date: r.date,
-        hour: r.hour,
-        reason: r.reason,
-        cashAmount: Number(r.cash_amount || 0)
-      })));
+      return res.status(200).json(rows.map(r => {
+        const out = {
+          id: r.id,
+          courtId: r.court_id,
+          date: r.date,
+          hour: r.hour,
+          reason: r.reason
+        };
+        if (isAdmin) out.cashAmount = Number(r.cash_amount || 0);
+        return out;
+      }));
     }
 
     if (!checkAdmin(req)) {

@@ -2559,9 +2559,17 @@
         const legacyRes = allRes.filter(r => !['maribank', 'cash'].includes(r.paymentMethod));
         const legacyRevenue = legacyRes.reduce((s, r) => s + r.totalAmount, 0);
 
+        // Blocked-slot cash belongs to a court, so it is attributed here too —
+        // otherwise facility shares cannot add up to total revenue.
         const courtStats = CONFIG.courts.map(c => {
             const cRes = allRes.filter(r => r.courtId === c.id);
-            return { name: c.name, bookings: cRes.length, revenue: cRes.reduce((s, r) => s + r.totalAmount, 0) };
+            const cCash = ovCash(o => o.courtId === c.id);
+            return {
+                name: c.name,
+                bookings: cRes.length,
+                revenue: cRes.reduce((s, r) => s + r.totalAmount, 0) + cCash,
+                cash: cCash
+            };
         });
 
         var hourCounts = {};
@@ -2571,6 +2579,8 @@
 
         var dailyMap = {};
         monthRes.forEach(r => { dailyMap[r.date] = (dailyMap[r.date] || 0) + r.totalAmount; });
+        cashOv.filter(o => o.date.startsWith(monthStr))
+            .forEach(o => { dailyMap[o.date] = (dailyMap[o.date] || 0) + o.cashAmount; });
         var dailyEntries = Object.keys(dailyMap).sort();
 
         var monthlyData = [];
@@ -2578,6 +2588,10 @@
         allRes.forEach(r => {
             var m = r.date.slice(0, 7);
             monthlyMap[m] = (monthlyMap[m] || 0) + r.totalAmount;
+        });
+        cashOv.forEach(o => {
+            var m = o.date.slice(0, 7);
+            monthlyMap[m] = (monthlyMap[m] || 0) + o.cashAmount;
         });
         var allMonths = Object.keys(monthlyMap).sort();
         if (allMonths.length > 0) {
@@ -2598,6 +2612,10 @@
         weekRes.forEach(r => {
             var dayIdx = new Date(r.date + 'T00:00:00').getDay();
             weeklyMap[dayIdx] = (weeklyMap[dayIdx] || 0) + r.totalAmount;
+        });
+        cashOv.filter(o => o.date >= weekStartStr && o.date <= today).forEach(o => {
+            var di = new Date(o.date + "T00:00:00").getDay();
+            weeklyMap[di] = (weeklyMap[di] || 0) + o.cashAmount;
         });
         for (var di = 0; di < 7; di++) {
             weeklyData.push({ label: wkDays[di], revenue: weeklyMap[di] || 0 });
@@ -2758,6 +2776,18 @@
                                 <td>${formatCurrency(legacyRevenue)}</td>
                                 <td>${totalRevenue > 0 ? Math.round(legacyRevenue / totalRevenue * 100) : 0}%</td>
                             </tr>` : ''}
+                            ${overrideCashTotal > 0 ? `<tr>
+                                <td><strong>Cash</strong> <small class="text-muted">(blocked slots)</small></td>
+                                <td>${cashOverrides.length}</td>
+                                <td>${formatCurrency(overrideCashTotal)}</td>
+                                <td>${totalRevenue > 0 ? Math.round(overrideCashTotal / totalRevenue * 100) : 0}%</td>
+                            </tr>` : ''}
+                            <tr style="border-top:2px solid var(--gray-200);">
+                                <td><strong>Total</strong></td>
+                                <td>${allRes.length + cashOverrides.length}</td>
+                                <td><strong>${formatCurrency(totalRevenue)}</strong></td>
+                                <td>100%</td>
+                            </tr>
                         </tbody>
                     </table>
                 </div>
@@ -2770,11 +2800,17 @@
                         <thead><tr><th>Facility</th><th>Bookings</th><th>Revenue</th><th>Share</th></tr></thead>
                         <tbody>
                             ${courtStats.map(c => `<tr>
-                                <td><strong>${c.name}</strong></td>
+                                <td><strong>${c.name}</strong>${c.cash > 0 ? ` <small class="text-muted">incl. ${formatCurrency(c.cash)} cash</small>` : ''}</td>
                                 <td>${c.bookings}</td>
                                 <td>${formatCurrency(c.revenue)}</td>
                                 <td>${totalRevenue > 0 ? Math.round(c.revenue / totalRevenue * 100) : 0}%</td>
                             </tr>`).join('')}
+                            <tr style="border-top:2px solid var(--gray-200);">
+                                <td><strong>Total</strong></td>
+                                <td>${allRes.length}</td>
+                                <td><strong>${formatCurrency(totalRevenue)}</strong></td>
+                                <td>100%</td>
+                            </tr>
                         </tbody>
                     </table>
                 </div>
