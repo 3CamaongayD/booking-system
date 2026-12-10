@@ -2514,28 +2514,40 @@
         const allRes = Data.getReservations().filter(r => r.paymentStatus === 'paid' || r.paymentStatus === 'confirmed');
         const today = todayStr();
 
+        // Cash taken on blocked slots is income for the date it was blocked,
+        // so it joins every period figure below, not just the all-time total.
+        const cashOv = Data.getOverrides().filter(o => (o.cashAmount || 0) > 0);
+        const ovCash = pred => cashOv.filter(pred).reduce((s, o) => s + o.cashAmount, 0);
+
         const todayRes = allRes.filter(r => r.date === today);
-        const todayRevenue = todayRes.reduce((s, r) => s + r.totalAmount, 0);
+        const todayRevenue = todayRes.reduce((s, r) => s + r.totalAmount, 0)
+            + ovCash(o => o.date === today);
 
         const now = new Date();
         const weekStart = new Date(now);
         weekStart.setDate(now.getDate() - now.getDay());
         const weekStartStr = `${weekStart.getFullYear()}-${String(weekStart.getMonth() + 1).padStart(2, '0')}-${String(weekStart.getDate()).padStart(2, '0')}`;
         const weekRes = allRes.filter(r => r.date >= weekStartStr && r.date <= today);
-        const weekRevenue = weekRes.reduce((s, r) => s + r.totalAmount, 0);
+        const weekRevenue = weekRes.reduce((s, r) => s + r.totalAmount, 0)
+            + ovCash(o => o.date >= weekStartStr && o.date <= today);
 
         const monthStr = today.slice(0, 7);
         const monthRes = allRes.filter(r => r.date.startsWith(monthStr));
-        const monthRevenue = monthRes.reduce((s, r) => s + r.totalAmount, 0);
+        const monthRevenue = monthRes.reduce((s, r) => s + r.totalAmount, 0)
+            + ovCash(o => o.date.startsWith(monthStr));
 
         const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
         const lastMonthStr = `${lastMonth.getFullYear()}-${String(lastMonth.getMonth() + 1).padStart(2, '0')}`;
         const lastMonthName = lastMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
         const lastMonthRes = allRes.filter(r => r.date.startsWith(lastMonthStr));
-        const lastMonthRevenue = lastMonthRes.reduce((s, r) => s + r.totalAmount, 0);
+        const lastMonthRevenue = lastMonthRes.reduce((s, r) => s + r.totalAmount, 0)
+            + ovCash(o => o.date.startsWith(lastMonthStr));
 
-        const totalRevenue = allRes.reduce((s, r) => s + r.totalAmount, 0);
-        const avgBooking = allRes.length > 0 ? Math.round(totalRevenue / allRes.length) : 0;
+        // Bookings only — average booking value must not be skewed by cash
+        // that never belonged to a booking.
+        const bookingRevenue = allRes.reduce((s, r) => s + r.totalAmount, 0);
+        const avgBooking = allRes.length > 0 ? Math.round(bookingRevenue / allRes.length) : 0;
+        const totalRevenue = bookingRevenue + ovCash(() => true);
         const totalSlots = allRes.reduce((s, r) => s + (r.slots ? r.slots.length : 0), 0);
 
         const maribankRes = allRes.filter(r => r.paymentMethod === 'maribank');
@@ -2600,19 +2612,15 @@
 
         // Cash taken on blocked slots (walk-ins and the like) is real income
         // that never becomes a booking, so it has to join revenue here.
-        var cashOverrides = Data.getOverrides().filter(function (o) { return (o.cashAmount || 0) > 0; });
-        var sumCash = function (list) {
-            return list.reduce(function (s, o) { return s + o.cashAmount; }, 0);
-        };
-        var overrideCashTotal = sumCash(cashOverrides);
-        var overrideCashMonth = sumCash(cashOverrides.filter(function (o) {
-            return o.date.slice(0, 7) === today.slice(0, 7);
-        }));
+        // totalRevenue and monthRevenue already include blocked-slot cash, so
+        // these are for display only — adding them again would double-count.
+        var cashOverrides = cashOv;
+        var overrideCashTotal = ovCash(function () { return true; });
+        var overrideCashMonth = ovCash(function (o) { return o.date.slice(0, 7) === today.slice(0, 7); });
+        var overrideCashLastMonth = ovCash(function (o) { return o.date.startsWith(lastMonthStr); });
 
-        var grossTotal = totalRevenue + overrideCashTotal;
-        var grossMonth = monthRevenue + overrideCashMonth;
-        var netTotal = grossTotal - expTotal;
-        var netMonth = grossMonth - expMonth;
+        var netTotal = totalRevenue - expTotal;
+        var netMonth = monthRevenue - expMonth;
         var netClass = function (v) { return v >= 0 ? 'var(--success)' : 'var(--danger)'; };
 
         content.innerHTML = `
@@ -2643,17 +2651,17 @@
                 <div class="report-card">
                     <h4>Cash on Blocked Slots</h4>
                     <div class="report-value">${formatCurrency(overrideCashTotal)}</div>
-                    <div class="report-sub">${cashOverrides.length} slot${cashOverrides.length !== 1 ? 's' : ''} &bull; ${formatCurrency(overrideCashMonth)} this month</div>
+                    <div class="report-sub">${cashOverrides.length} slot${cashOverrides.length !== 1 ? 's' : ''} &bull; ${formatCurrency(overrideCashMonth)} this month, ${formatCurrency(overrideCashLastMonth)} in ${lastMonthName.split(' ')[0]}</div>
                 </div>
                 <div class="report-card">
-                    <h4>Gross This Month</h4>
-                    <div class="report-value crimson">${formatCurrency(grossMonth)}</div>
+                    <h4>Revenue This Month</h4>
+                    <div class="report-value crimson">${formatCurrency(monthRevenue)}</div>
                     <div class="report-sub">Bookings + blocked-slot cash</div>
                 </div>
                 <div class="report-card">
                     <h4>Expenses This Month</h4>
                     <div class="report-value" style="color:var(--danger);">-${formatCurrency(expMonth)}</div>
-                    <div class="report-sub">${formatCurrency(grossMonth)} gross in</div>
+                    <div class="report-sub">${formatCurrency(monthRevenue)} revenue in</div>
                 </div>
                 <div class="report-card">
                     <h4>Net This Month</h4>
@@ -2675,7 +2683,7 @@
             <div class="report-grid" style="margin-top:12px;">
                 <div class="report-card">
                     <h4>All Time Revenue</h4>
-                    <div class="report-value crimson">${formatCurrency(grossTotal)}</div>
+                    <div class="report-value crimson">${formatCurrency(totalRevenue)}</div>
                     <div class="report-sub">${allRes.length} bookings${overrideCashTotal > 0 ? ' + ' + formatCurrency(overrideCashTotal) + ' cash' : ''}</div>
                 </div>
                 <div class="report-card">
