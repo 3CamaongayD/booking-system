@@ -49,8 +49,13 @@ module.exports = async (req, res) => {
         court_id INTEGER NOT NULL,
         date TEXT NOT NULL,
         hour INTEGER NOT NULL,
-        reason TEXT NOT NULL DEFAULT 'Blocked'
+        reason TEXT NOT NULL DEFAULT 'Blocked',
+        cash_amount NUMERIC NOT NULL DEFAULT 0
       )
+    `;
+    // For databases created before cash tracking on blocked slots.
+    await sql`
+      ALTER TABLE overrides ADD COLUMN IF NOT EXISTS cash_amount NUMERIC NOT NULL DEFAULT 0
     `;
 
     await sql`

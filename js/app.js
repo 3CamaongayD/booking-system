@@ -51,6 +51,7 @@
             scheduleDate: todayStr(),
             bookingFilter: { q: '', status: 'all', from: '', to: '' },
             editingOpenPlay: null,
+            overrideDate: '',
             editingExpense: null,
             expenseFilter: { q: '', category: 'all', from: '', to: '' },
             refocusExpenseSearch: false,
@@ -990,7 +991,7 @@
             '<div class="faq-list" style="max-width:100%;">' +
                 '<div class="faq-item" onclick="this.classList.toggle(\'open\')"><div class="faq-question"><span>How do I book a court or table?</span><span class="faq-toggle">+</span></div><div class="faq-answer"><p>Select your preferred facility from the Book tab, pick a date, choose your time slots, then proceed to checkout. Enter your details, select a payment method, and confirm your booking.</p></div></div>' +
                 '<div class="faq-item" onclick="this.classList.toggle(\'open\')"><div class="faq-question"><span>How much does it cost to play?</span><span class="faq-toggle">+</span></div><div class="faq-answer"><p>Pickleball: &#8369;300/hr. Badminton: &#8369;300/hr. Table Tennis: Off-Peak &#8369;120/hr, Peak &#8369;200/hr (peak hours are 6 PM onwards).</p></div></div>' +
-                '<div class="faq-item" onclick="this.classList.toggle(\'open\')"><div class="faq-question"><span>What payment methods are accepted?</span><span class="faq-toggle">+</span></div><div class="faq-answer"><p>We accept GCash and Maribank. Send payment to the number provided at checkout, then upload your receipt screenshot for verification.</p></div></div>' +
+                '<div class="faq-item" onclick="this.classList.toggle(\'open\')"><div class="faq-question"><span>What payment methods are accepted?</span><span class="faq-toggle">+</span></div><div class="faq-answer"><p>We accept MariBank and Cash. For MariBank, send payment to the account shown at checkout and upload your receipt. For Cash, pay at the venue and upload any valid ID to hold your slot.</p></div></div>' +
                 '<div class="faq-item" onclick="this.classList.toggle(\'open\')"><div class="faq-question"><span>How do I join open play?</span><span class="faq-toggle">+</span></div><div class="faq-answer"><p>Kepler Insight Pickleball Club organizes open play and other activities through Reclub. Join with club code <strong>O737V</strong>, or <a href="https://reclub.co/clubs/@kepler-insight-pickleball-club" target="_blank" rel="noopener">open the club on Reclub</a>. Open play is separate from booking a court here &mdash; use Reclub to see sessions and sign up.</p></div></div>' +
                 '<div class="faq-item" onclick="this.classList.toggle(\'open\')"><div class="faq-question"><span>Can I cancel or reschedule my booking?</span><span class="faq-toggle">+</span></div><div class="faq-answer"><p>Please contact us at 0931 203 2087 or email booking@keplerinsightschool.com. Booking modifications are subject to availability. Payments are non-refundable.</p></div></div>' +
                 '<div class="faq-item" onclick="this.classList.toggle(\'open\')"><div class="faq-question"><span>What happens if I arrive late?</span><span class="faq-toggle">+</span></div><div class="faq-answer"><p>Please arrive at least 5 minutes before your booked time slot. Late arrivals will not receive extended playing time.</p></div></div>' +
@@ -1376,32 +1377,38 @@
                         <div class="co-form-card">
                             <h3>Payment Method</h3>
                             <div class="payment-methods" id="paymentMethods">
-                                <div class="payment-method selected" onclick="window.PKL.selectPayment('gcash', this)">
-                                    <div class="pm-icon">&#128241;</div>
-                                    <div class="pm-name">GCash</div>
-                                </div>
-                                <div class="payment-method" onclick="window.PKL.selectPayment('maribank', this)">
+                                <div class="payment-method selected" onclick="window.PKL.selectPayment('maribank', this)">
                                     <div class="pm-icon">&#127974;</div>
                                     <div class="pm-name">Maribank</div>
                                 </div>
+                                <div class="payment-method" onclick="window.PKL.selectPayment('cash', this)">
+                                    <div class="pm-icon">&#128181;</div>
+                                    <div class="pm-name">Cash</div>
+                                </div>
                             </div>
-                            <input type="hidden" id="selectedPayment" value="gcash">
+                            <input type="hidden" id="selectedPayment" value="maribank">
 
-                            <div class="pay-info-box mt-2">
+                            <div class="pay-info-box mt-2" id="payInfoBox">
                                 <p><strong>Send ${formatCurrency(total)} to:</strong></p>
                                 <div class="pay-detail" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                                    <span class="pay-number" id="payNumber">0931 203 2087</span>
+                                    <span class="pay-number" id="payNumber">10730210780</span>
                                     <button class="btn btn-outline btn-sm" onclick="window.PKL.copyText(document.getElementById('payNumber').textContent,'Account number copied!')" style="font-size:11px;padding:3px 10px;">Copy Number</button>
                                 </div>
                                 <div style="margin-top:4px;">
-                                    <span class="pay-name" id="payName">Don Melton C. (GCash)</span>
+                                    <span class="pay-name" id="payName">Don Melton Camaongay (MariBank)</span>
                                 </div>
-                                <p class="pay-note">Send payment to the number above, then upload your receipt screenshot below.</p>
+                                <p class="pay-note" id="payNote">Send payment to the number above, then upload your receipt screenshot below.</p>
+                            </div>
+
+                            <div class="pay-info-box mt-2 hidden" id="cashInfoBox">
+                                <p><strong>Pay ${formatCurrency(total)} at the venue</strong></p>
+                                <p class="pay-note">Settle in cash when you arrive. Upload any valid ID below so we can hold your slot &mdash; bring the same ID with you.</p>
                             </div>
 
                             <div class="form-group mt-2">
-                                <label class="required">Upload Payment Receipt</label>
+                                <label class="required" id="uploadLabel">Upload Payment Receipt</label>
                                 <input type="file" class="form-control" id="receiptUpload" accept="image/*" style="padding:8px;">
+                                <small class="text-muted" id="uploadHint" style="font-size:12px;">A clear screenshot of your MariBank payment.</small>
                                 <div id="receiptPreview" style="margin-top:8px;"></div>
                             </div>
                         </div>
@@ -1636,7 +1643,7 @@
             },
             {
                 q: 'What payment methods are accepted?',
-                a: 'We accept GCash and Maribank. Send your payment to the account number shown at checkout, then upload a screenshot of your receipt. Your booking is confirmed once an admin verifies the payment.'
+                a: 'We accept MariBank and Cash. For MariBank, send payment to the account number shown at checkout and upload a screenshot of your receipt. For Cash, pay at the venue on the day and upload any valid ID so we can hold your slot. Your booking is confirmed once an admin verifies it.'
             },
             {
                 q: 'Can I cancel or reschedule my booking?',
@@ -2145,14 +2152,20 @@
         var totalFiltered = sum(filtered);
         var filtersActive = f.q || f.category !== 'all' || f.from || f.to;
 
-        // Revenue on the same basis as the Reports tab, so Net matches.
+        // Revenue on the same basis as the Reports tab, so Net matches:
+        // approved bookings plus cash taken on blocked slots.
         var paidRes = Data.getReservations().filter(function (r) {
             return r.paymentStatus === 'paid' || r.paymentStatus === 'confirmed';
         });
-        var revenueAll = paidRes.reduce(function (s, r) { return s + r.totalAmount; }, 0);
+        var cashOv = Data.getOverrides().filter(function (o) { return (o.cashAmount || 0) > 0; });
+        var revenueAll = paidRes.reduce(function (s, r) { return s + r.totalAmount; }, 0)
+            + cashOv.reduce(function (s, o) { return s + o.cashAmount; }, 0);
         var revenueMonth = paidRes
-            .filter(function (r) { return r.date.slice(0, 7) === thisMonth; })
-            .reduce(function (s, r) { return s + r.totalAmount; }, 0);
+                .filter(function (r) { return r.date.slice(0, 7) === thisMonth; })
+                .reduce(function (s, r) { return s + r.totalAmount; }, 0)
+            + cashOv
+                .filter(function (o) { return o.date.slice(0, 7) === thisMonth; })
+                .reduce(function (s, o) { return s + o.cashAmount; }, 0);
 
         var byCategory = EXPENSE_CATEGORIES.map(function (c) {
             var list = all.filter(function (x) { return x.category === c.value; });
@@ -2371,7 +2384,12 @@
     }
 
     function renderAdminOverrides(content) {
-        const overrides = Data.getOverrides();
+        const allOverrides = Data.getOverrides();
+        const searchDate = State.admin.overrideDate || '';
+        const overrides = searchDate
+            ? allOverrides.filter(o => o.date === searchDate)
+            : allOverrides;
+        const cashTotal = overrides.reduce((s, o) => s + (o.cashAmount || 0), 0);
 
         content.innerHTML = `
             <div class="card mb-3">
@@ -2404,21 +2422,36 @@
                     </div>
                     <div class="form-group">
                         <label class="required">Reason</label>
-                        <input type="text" class="form-control" id="overrideReason" placeholder="e.g. Maintenance">
+                        <input type="text" class="form-control" id="overrideReason" placeholder="e.g. Maintenance, Walk-in">
+                        <label style="margin-top:12px;">Cash collected <small class="text-muted">(per blocked slot)</small></label>
+                        <input type="number" class="form-control" id="overrideCash" placeholder="0" min="0" step="0.01"
+                               oninput="window.PKL.updateOverrideCashPreview()">
+                        <small class="text-muted" id="overrideCashPreview" style="font-size:12px;">
+                            Leave blank for a plain block. Any amount entered counts as revenue in Reports.
+                        </small>
                     </div>
                 </div>
                 <button class="btn btn-danger" onclick="window.PKL.addOverride()">Block Slots</button>
             </div>
 
             <div class="card">
-                <div class="card-header" style="display:flex; justify-content:space-between; align-items:center;">
-                    <span>Current Overrides</span>
+                <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                    <span>Current Overrides (${overrides.length}${searchDate ? ' of ' + allOverrides.length : ''})${cashTotal > 0 ? ' &mdash; ' + formatCurrency(cashTotal) + ' cash' : ''}</span>
                     ${overrides.length > 0 ? '<button class="btn btn-danger btn-sm" onclick="window.PKL.deleteSelectedOverrides()">Delete Selected</button>' : ''}
                 </div>
+
+                <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; margin-bottom:16px;">
+                    <div style="min-width:170px;">
+                        <label style="font-size:12px; color:var(--gray-500);">Search by date</label>
+                        <input type="date" class="form-control" value="${searchDate}" onchange="window.PKL.overrideSearchDate(this.value)">
+                    </div>
+                    ${searchDate ? '<button class="btn btn-outline btn-sm" onclick="window.PKL.overrideSearchDate(\'\')">Clear</button>' : ''}
+                </div>
+
                 ${overrides.length > 0 ? `
                     <div class="table-container">
                         <table>
-                            <thead><tr><th style="width:40px;"><input type="checkbox" id="overrideSelectAll" onclick="document.querySelectorAll('.override-check').forEach(function(c){c.checked=this.checked}.bind(this))" style="width:16px;height:16px;"></th><th>Court</th><th>Date</th><th>Time</th><th>Reason</th><th></th></tr></thead>
+                            <thead><tr><th style="width:40px;"><input type="checkbox" id="overrideSelectAll" onclick="document.querySelectorAll('.override-check').forEach(function(c){c.checked=this.checked}.bind(this))" style="width:16px;height:16px;"></th><th>Court</th><th>Date</th><th>Time</th><th>Reason</th><th>Cash</th><th></th></tr></thead>
                             <tbody>
                                 ${overrides.map(o => `<tr>
                                     <td><input type="checkbox" class="override-check" value="${o.id}" style="width:16px;height:16px;"></td>
@@ -2426,12 +2459,13 @@
                                     <td>${formatDate(o.date)}</td>
                                     <td>${formatHour(o.hour)} – ${formatHour(o.hour + 1)}</td>
                                     <td>${escapeHtml(o.reason)}</td>
+                                    <td>${o.cashAmount > 0 ? '<strong>' + formatCurrency(o.cashAmount) + '</strong>' : '<span class="text-muted">—</span>'}</td>
                                     <td><button class="btn btn-outline btn-sm" onclick="window.PKL.editOverride('${o.id}')" style="margin-right:4px;">Edit</button><button class="btn btn-outline btn-sm" onclick="window.PKL.removeOverride('${o.id}')">Remove</button></td>
                                 </tr>`).join('')}
                             </tbody>
                         </table>
                     </div>
-                ` : '<div class="empty-state"><div class="empty-icon">&#9989;</div><p>No active overrides</p></div>'}
+                ` : `<div class="empty-state"><div class="empty-icon">&#9989;</div><p>${searchDate ? 'No overrides on ' + formatDate(searchDate) : 'No active overrides'}</p></div>`}
             </div>
         `;
     }
@@ -2504,10 +2538,14 @@
         const avgBooking = allRes.length > 0 ? Math.round(totalRevenue / allRes.length) : 0;
         const totalSlots = allRes.reduce((s, r) => s + (r.slots ? r.slots.length : 0), 0);
 
-        const gcashRes = allRes.filter(r => r.paymentMethod === 'gcash');
-        const gcashRevenue = gcashRes.reduce((s, r) => s + r.totalAmount, 0);
         const maribankRes = allRes.filter(r => r.paymentMethod === 'maribank');
         const maribankRevenue = maribankRes.reduce((s, r) => s + r.totalAmount, 0);
+        const cashRes = allRes.filter(r => r.paymentMethod === 'cash');
+        const cashRevenue = cashRes.reduce((s, r) => s + r.totalAmount, 0);
+        // Historic bookings taken before GCash was retired still need a home
+        // in the breakdown, or the percentages stop adding up.
+        const legacyRes = allRes.filter(r => !['maribank', 'cash'].includes(r.paymentMethod));
+        const legacyRevenue = legacyRes.reduce((s, r) => s + r.totalAmount, 0);
 
         const courtStats = CONFIG.courts.map(c => {
             const cRes = allRes.filter(r => r.courtId === c.id);
@@ -2559,8 +2597,22 @@
         var expMonth = expenses
             .filter(function (x) { return x.date.slice(0, 7) === today.slice(0, 7); })
             .reduce(function (s, x) { return s + x.amount; }, 0);
-        var netTotal = totalRevenue - expTotal;
-        var netMonth = monthRevenue - expMonth;
+
+        // Cash taken on blocked slots (walk-ins and the like) is real income
+        // that never becomes a booking, so it has to join revenue here.
+        var cashOverrides = Data.getOverrides().filter(function (o) { return (o.cashAmount || 0) > 0; });
+        var sumCash = function (list) {
+            return list.reduce(function (s, o) { return s + o.cashAmount; }, 0);
+        };
+        var overrideCashTotal = sumCash(cashOverrides);
+        var overrideCashMonth = sumCash(cashOverrides.filter(function (o) {
+            return o.date.slice(0, 7) === today.slice(0, 7);
+        }));
+
+        var grossTotal = totalRevenue + overrideCashTotal;
+        var grossMonth = monthRevenue + overrideCashMonth;
+        var netTotal = grossTotal - expTotal;
+        var netMonth = grossMonth - expMonth;
         var netClass = function (v) { return v >= 0 ? 'var(--success)' : 'var(--danger)'; };
 
         content.innerHTML = `
@@ -2589,9 +2641,19 @@
 
             <div class="report-grid" style="margin-top:12px;">
                 <div class="report-card">
+                    <h4>Cash on Blocked Slots</h4>
+                    <div class="report-value">${formatCurrency(overrideCashTotal)}</div>
+                    <div class="report-sub">${cashOverrides.length} slot${cashOverrides.length !== 1 ? 's' : ''} &bull; ${formatCurrency(overrideCashMonth)} this month</div>
+                </div>
+                <div class="report-card">
+                    <h4>Gross This Month</h4>
+                    <div class="report-value crimson">${formatCurrency(grossMonth)}</div>
+                    <div class="report-sub">Bookings + blocked-slot cash</div>
+                </div>
+                <div class="report-card">
                     <h4>Expenses This Month</h4>
                     <div class="report-value" style="color:var(--danger);">-${formatCurrency(expMonth)}</div>
-                    <div class="report-sub">${formatCurrency(monthRevenue)} revenue in</div>
+                    <div class="report-sub">${formatCurrency(grossMonth)} gross in</div>
                 </div>
                 <div class="report-card">
                     <h4>Net This Month</h4>
@@ -2613,8 +2675,8 @@
             <div class="report-grid" style="margin-top:12px;">
                 <div class="report-card">
                     <h4>All Time Revenue</h4>
-                    <div class="report-value crimson">${formatCurrency(totalRevenue)}</div>
-                    <div class="report-sub">${allRes.length} total bookings</div>
+                    <div class="report-value crimson">${formatCurrency(grossTotal)}</div>
+                    <div class="report-sub">${allRes.length} bookings${overrideCashTotal > 0 ? ' + ' + formatCurrency(overrideCashTotal) + ' cash' : ''}</div>
                 </div>
                 <div class="report-card">
                     <h4>Avg. Booking Value</h4>
@@ -2671,17 +2733,23 @@
                         <thead><tr><th>Method</th><th>Bookings</th><th>Revenue</th><th>Share</th></tr></thead>
                         <tbody>
                             <tr>
-                                <td><strong>GCash</strong></td>
-                                <td>${gcashRes.length}</td>
-                                <td>${formatCurrency(gcashRevenue)}</td>
-                                <td>${totalRevenue > 0 ? Math.round(gcashRevenue / totalRevenue * 100) : 0}%</td>
-                            </tr>
-                            <tr>
                                 <td><strong>MariBank</strong></td>
                                 <td>${maribankRes.length}</td>
                                 <td>${formatCurrency(maribankRevenue)}</td>
                                 <td>${totalRevenue > 0 ? Math.round(maribankRevenue / totalRevenue * 100) : 0}%</td>
                             </tr>
+                            <tr>
+                                <td><strong>Cash</strong></td>
+                                <td>${cashRes.length}</td>
+                                <td>${formatCurrency(cashRevenue)}</td>
+                                <td>${totalRevenue > 0 ? Math.round(cashRevenue / totalRevenue * 100) : 0}%</td>
+                            </tr>
+                            ${legacyRes.length > 0 ? `<tr>
+                                <td><strong>Other</strong> <small class="text-muted">(retired methods)</small></td>
+                                <td>${legacyRes.length}</td>
+                                <td>${formatCurrency(legacyRevenue)}</td>
+                                <td>${totalRevenue > 0 ? Math.round(legacyRevenue / totalRevenue * 100) : 0}%</td>
+                            </tr>` : ''}
                         </tbody>
                     </table>
                 </div>
@@ -2818,16 +2886,22 @@
             document.querySelectorAll('.payment-method').forEach(m => m.classList.remove('selected'));
             el.classList.add('selected');
             document.getElementById('selectedPayment').value = method;
-            const payNumber = document.getElementById('payNumber');
-            const payName = document.getElementById('payName');
-            if (payNumber && payName) {
-                if (method === 'gcash') {
-                    payNumber.textContent = '0931 203 2087';
-                    payName.textContent = 'Don Melton C. (GCash)';
-                } else if (method === 'maribank') {
-                    payNumber.textContent = '10730210780';
-                    payName.textContent = 'Don Melton Camaongay (MariBank)';
-                }
+
+            // Cash is settled at the venue, so there is no receipt to send —
+            // an ID stands in as proof so the slot can be held.
+            var isCash = method === 'cash';
+            var payBox = document.getElementById('payInfoBox');
+            var cashBox = document.getElementById('cashInfoBox');
+            var label = document.getElementById('uploadLabel');
+            var hint = document.getElementById('uploadHint');
+
+            if (payBox) payBox.classList.toggle('hidden', isCash);
+            if (cashBox) cashBox.classList.toggle('hidden', !isCash);
+            if (label) label.textContent = isCash ? 'Upload a Valid ID' : 'Upload Payment Receipt';
+            if (hint) {
+                hint.textContent = isCash
+                    ? 'Any valid ID (school, company, government). Bring the same one to the venue.'
+                    : 'A clear screenshot of your MariBank payment.';
             }
         },
 
@@ -3731,12 +3805,15 @@
             var hourCheckboxes = document.querySelectorAll('#overrideHours input:checked');
             var hours = Array.from(hourCheckboxes).map(function(c) { return parseInt(c.value); });
             var reason = document.getElementById('overrideReason').value.trim();
+            var cashEl = document.getElementById('overrideCash');
+            var cashAmount = cashEl && cashEl.value.trim() !== '' ? Number(cashEl.value) : 0;
 
             if (courtIds.length === 0) { UI.toast('Please select at least one court', 'error'); return; }
             if (!dateStart || !dateEnd) { UI.toast('Please select a date range', 'error'); return; }
             if (dateEnd < dateStart) { UI.toast('End date must be on or after start date', 'error'); return; }
             if (hours.length === 0) { UI.toast('Please select at least one hour', 'error'); return; }
             if (!reason) { UI.toast('Please enter a reason', 'error'); return; }
+            if (!isFinite(cashAmount) || cashAmount < 0) { UI.toast('Enter a valid cash amount', 'error'); return; }
 
             var dates = [];
             var d = new Date(dateStart + 'T00:00:00');
@@ -3756,12 +3833,13 @@
                                 skipped++;
                                 continue;
                             }
-                            await Data.addOverride({ courtId: courtIds[ci], date: dates[di], hour: hours[hi], reason: reason });
+                            await Data.addOverride({ courtId: courtIds[ci], date: dates[di], hour: hours[hi], reason: reason, cashAmount: cashAmount });
                             count++;
                         }
                     }
                 }
                 var msg = count + ' slot' + (count !== 1 ? 's' : '') + ' blocked';
+                if (cashAmount > 0) msg += ' — ' + formatCurrency(cashAmount * count) + ' cash recorded';
                 if (skipped > 0) msg += ' (' + skipped + ' already blocked, skipped)';
                 UI.toast(msg, 'success');
                 const content = document.getElementById('adminTabContent');
@@ -3801,16 +3879,67 @@
         editOverride(id) {
             var o = Data.getOverrides().find(function(ov) { return ov.id === id; });
             if (!o) return;
-            var newReason = prompt('Edit reason for ' + getCourtName(o.courtId) + ' on ' + formatDate(o.date) + ' at ' + formatHour(o.hour) + ':', o.reason);
-            if (newReason === null || newReason.trim() === '') return;
-            Data._api('overrides', 'PATCH', { id: o.id, reason: newReason.trim() }).then(function() {
-                o.reason = newReason.trim();
+            UI.showModal('Edit Override',
+                '<p class="text-muted" style="font-size:13px;">' + getCourtName(o.courtId) + ' &bull; ' +
+                    formatDate(o.date) + ' &bull; ' + formatHour(o.hour) + ' – ' + formatHour(o.hour + 1) + '</p>' +
+                '<div class="form-group mt-2"><label class="required">Reason</label>' +
+                    '<input type="text" class="form-control" id="editOverrideReason" value="' + escapeAttr(o.reason) + '"></div>' +
+                '<div class="form-group"><label>Cash collected</label>' +
+                    '<input type="number" class="form-control" id="editOverrideCash" value="' + (o.cashAmount || 0) + '" min="0" step="0.01">' +
+                    '<small class="text-muted" style="font-size:12px;">Counts as revenue in Reports.</small></div>',
+                '<button class="btn btn-outline" onclick="window.PKL.closeModal()">Cancel</button>' +
+                '<button class="btn btn-primary" onclick="window.PKL.saveOverrideEdit(\'' + id + '\')">Save</button>'
+            );
+        },
+
+        async saveOverrideEdit(id) {
+            var o = Data.getOverrides().find(function(ov) { return ov.id === id; });
+            if (!o) return;
+            var reasonEl = document.getElementById('editOverrideReason');
+            var cashEl = document.getElementById('editOverrideCash');
+            var reason = reasonEl ? reasonEl.value.trim() : '';
+            var cash = cashEl && cashEl.value.trim() !== '' ? Number(cashEl.value) : 0;
+            if (!reason) { UI.toast('Reason is required', 'error'); return; }
+            if (!isFinite(cash) || cash < 0) { UI.toast('Enter a valid cash amount', 'error'); return; }
+            UI.closeModal();
+            try {
+                await Data._api('overrides', 'PATCH', { id: id, reason: reason, cashAmount: cash });
+                o.reason = reason;
+                o.cashAmount = cash;
                 UI.toast('Override updated', 'success');
-                var content = document.getElementById('adminTabContent');
-                if (content) renderAdminOverrides(content);
-            }).catch(function() {
+            } catch (err) {
                 UI.toast('Failed to update override', 'error');
-            });
+            }
+            var content = document.getElementById('adminTabContent');
+            if (content) renderAdminOverrides(content);
+        },
+
+        overrideSearchDate(v) {
+            State.admin.overrideDate = v;
+            var content = document.getElementById('adminTabContent');
+            if (content) renderAdminOverrides(content);
+        },
+
+        updateOverrideCashPreview() {
+            var el = document.getElementById('overrideCash');
+            var preview = document.getElementById('overrideCashPreview');
+            if (!el || !preview) return;
+            var amount = el.value.trim() === '' ? 0 : Number(el.value);
+            var courts = document.querySelectorAll('#overrideCourts input:checked').length;
+            var hours = document.querySelectorAll('#overrideHours input:checked').length;
+            var start = document.getElementById('overrideDateStart');
+            var end = document.getElementById('overrideDateEnd');
+            var days = 1;
+            if (start && end && start.value && end.value && end.value >= start.value) {
+                days = Math.round((new Date(end.value + 'T00:00:00') - new Date(start.value + 'T00:00:00')) / 86400000) + 1;
+            }
+            var slots = courts * hours * days;
+            if (!amount || amount <= 0 || slots === 0) {
+                preview.textContent = 'Leave blank for a plain block. Any amount entered counts as revenue in Reports.';
+                return;
+            }
+            preview.textContent = formatCurrency(amount) + ' x ' + slots + ' slot' + (slots !== 1 ? 's' : '') +
+                ' = ' + formatCurrency(amount * slots) + ' total';
         },
 
         filterPlayers(query) {

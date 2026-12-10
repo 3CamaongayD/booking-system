@@ -56,6 +56,9 @@ module.exports = async (req, res) => {
       if (typeof r.totalAmount !== 'number' || r.totalAmount <= 0) {
         return res.status(400).json({ error: 'Invalid amount' });
       }
+      if (!['maribank', 'cash'].includes(r.paymentMethod)) {
+        return res.status(400).json({ error: 'Invalid payment method' });
+      }
       const rows = await sql`
         INSERT INTO reservations (id, confirmation_code, player_id, court_id, sport, date, slots, total_amount, payment_status, payment_method, receipt_image)
         VALUES (${r.id}, ${r.confirmationCode}, ${r.playerId}, ${r.courtId}, ${r.sport || 'pickleball'}, ${r.date}, ${JSON.stringify(r.slots)}, ${r.totalAmount}, ${r.paymentStatus || 'pending'}, ${r.paymentMethod || ''}, ${r.receiptImage || null})
