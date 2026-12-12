@@ -1,5 +1,5 @@
 {
-  "buildCommand": "",
+  "buildCommand": "node scripts/stamp-version.js",
   "outputDirectory": ".",
   "functions": {
     "api/send-email.js": {
