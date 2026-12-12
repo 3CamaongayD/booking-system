@@ -56,7 +56,7 @@ module.exports = async (req, res) => {
       if (typeof r.totalAmount !== 'number' || r.totalAmount <= 0) {
         return res.status(400).json({ error: 'Invalid amount' });
       }
-      if (!['maribank', 'cash'].includes(r.paymentMethod)) {
+      if (!['gcash', 'maribank', 'cash'].includes(r.paymentMethod)) {
         return res.status(400).json({ error: 'Invalid payment method' });
       }
       const rows = await sql`

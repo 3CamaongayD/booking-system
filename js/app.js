@@ -991,7 +991,7 @@
             '<div class="faq-list" style="max-width:100%;">' +
                 '<div class="faq-item" onclick="this.classList.toggle(\'open\')"><div class="faq-question"><span>How do I book a court or table?</span><span class="faq-toggle">+</span></div><div class="faq-answer"><p>Select your preferred facility from the Book tab, pick a date, choose your time slots, then proceed to checkout. Enter your details, select a payment method, and confirm your booking.</p></div></div>' +
                 '<div class="faq-item" onclick="this.classList.toggle(\'open\')"><div class="faq-question"><span>How much does it cost to play?</span><span class="faq-toggle">+</span></div><div class="faq-answer"><p>Pickleball: &#8369;300/hr. Badminton: &#8369;300/hr. Table Tennis: Off-Peak &#8369;120/hr, Peak &#8369;200/hr (peak hours are 6 PM onwards).</p></div></div>' +
-                '<div class="faq-item" onclick="this.classList.toggle(\'open\')"><div class="faq-question"><span>What payment methods are accepted?</span><span class="faq-toggle">+</span></div><div class="faq-answer"><p>We accept MariBank and Cash. For MariBank, send payment to the account shown at checkout and upload your receipt. For Cash, pay at the venue and upload any valid ID to hold your slot.</p></div></div>' +
+                '<div class="faq-item" onclick="this.classList.toggle(\'open\')"><div class="faq-question"><span>What payment methods are accepted?</span><span class="faq-toggle">+</span></div><div class="faq-answer"><p>We accept GCash, MariBank and Cash. For GCash or MariBank, send payment to the account shown at checkout and upload your receipt. For Cash, pay at the venue and upload any valid ID to hold your slot.</p></div></div>' +
                 '<div class="faq-item" onclick="this.classList.toggle(\'open\')"><div class="faq-question"><span>How do I join open play?</span><span class="faq-toggle">+</span></div><div class="faq-answer"><p>Kepler Insight Pickleball Club organizes open play and other activities through Reclub. Join with club code <strong>O737V</strong>, or <a href="https://reclub.co/clubs/@kepler-insight-pickleball-club" target="_blank" rel="noopener">open the club on Reclub</a>. Open play is separate from booking a court here &mdash; use Reclub to see sessions and sign up.</p></div></div>' +
                 '<div class="faq-item" onclick="this.classList.toggle(\'open\')"><div class="faq-question"><span>Can I cancel or reschedule my booking?</span><span class="faq-toggle">+</span></div><div class="faq-answer"><p>Please contact us at 0931 203 2087 or email booking@keplerinsightschool.com. Booking modifications are subject to availability. Payments are non-refundable.</p></div></div>' +
                 '<div class="faq-item" onclick="this.classList.toggle(\'open\')"><div class="faq-question"><span>What happens if I arrive late?</span><span class="faq-toggle">+</span></div><div class="faq-answer"><p>Please arrive at least 5 minutes before your booked time slot. Late arrivals will not receive extended playing time.</p></div></div>' +
@@ -1377,7 +1377,11 @@
                         <div class="co-form-card">
                             <h3>Payment Method</h3>
                             <div class="payment-methods" id="paymentMethods">
-                                <div class="payment-method selected" onclick="window.PKL.selectPayment('maribank', this)">
+                                <div class="payment-method selected" onclick="window.PKL.selectPayment('gcash', this)">
+                                    <div class="pm-icon">&#128241;</div>
+                                    <div class="pm-name">GCash</div>
+                                </div>
+                                <div class="payment-method" onclick="window.PKL.selectPayment('maribank', this)">
                                     <div class="pm-icon">&#127974;</div>
                                     <div class="pm-name">Maribank</div>
                                 </div>
@@ -1386,16 +1390,16 @@
                                     <div class="pm-name">Cash</div>
                                 </div>
                             </div>
-                            <input type="hidden" id="selectedPayment" value="maribank">
+                            <input type="hidden" id="selectedPayment" value="gcash">
 
                             <div class="pay-info-box mt-2" id="payInfoBox">
                                 <p><strong>Send ${formatCurrency(total)} to:</strong></p>
                                 <div class="pay-detail" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                                    <span class="pay-number" id="payNumber">10730210780</span>
+                                    <span class="pay-number" id="payNumber">0931 203 2087</span>
                                     <button class="btn btn-outline btn-sm" onclick="window.PKL.copyText(document.getElementById('payNumber').textContent,'Account number copied!')" style="font-size:11px;padding:3px 10px;">Copy Number</button>
                                 </div>
                                 <div style="margin-top:4px;">
-                                    <span class="pay-name" id="payName">Don Melton Camaongay (MariBank)</span>
+                                    <span class="pay-name" id="payName">Don Melton C. (GCash)</span>
                                 </div>
                                 <p class="pay-note" id="payNote">Send payment to the number above, then upload your receipt screenshot below.</p>
                             </div>
@@ -1643,7 +1647,7 @@
             },
             {
                 q: 'What payment methods are accepted?',
-                a: 'We accept MariBank and Cash. For MariBank, send payment to the account number shown at checkout and upload a screenshot of your receipt. For Cash, pay at the venue on the day and upload any valid ID so we can hold your slot. Your booking is confirmed once an admin verifies it.'
+                a: 'We accept GCash, MariBank and Cash. For GCash or MariBank, send payment to the account number shown at checkout and upload a screenshot of your receipt. For Cash, pay at the venue on the day and upload any valid ID so we can hold your slot. Your booking is confirmed once an admin verifies it.'
             },
             {
                 q: 'Can I cancel or reschedule my booking?',
@@ -2550,13 +2554,15 @@
         const totalRevenue = bookingRevenue + ovCash(() => true);
         const totalSlots = allRes.reduce((s, r) => s + (r.slots ? r.slots.length : 0), 0);
 
+        const gcashRes = allRes.filter(r => r.paymentMethod === 'gcash');
+        const gcashRevenue = gcashRes.reduce((s, r) => s + r.totalAmount, 0);
         const maribankRes = allRes.filter(r => r.paymentMethod === 'maribank');
         const maribankRevenue = maribankRes.reduce((s, r) => s + r.totalAmount, 0);
         const cashRes = allRes.filter(r => r.paymentMethod === 'cash');
         const cashRevenue = cashRes.reduce((s, r) => s + r.totalAmount, 0);
-        // Historic bookings taken before GCash was retired still need a home
-        // in the breakdown, or the percentages stop adding up.
-        const legacyRes = allRes.filter(r => !['maribank', 'cash'].includes(r.paymentMethod));
+        // Anything with a blank or unrecognised method still needs a home in
+        // the breakdown, or the percentages stop adding up.
+        const legacyRes = allRes.filter(r => !['gcash', 'maribank', 'cash'].includes(r.paymentMethod));
         const legacyRevenue = legacyRes.reduce((s, r) => s + r.totalAmount, 0);
 
         // Blocked-slot cash belongs to a court, so it is attributed here too —
@@ -2759,6 +2765,12 @@
                         <thead><tr><th>Method</th><th>Bookings</th><th>Revenue</th><th>Share</th></tr></thead>
                         <tbody>
                             <tr>
+                                <td><strong>GCash</strong></td>
+                                <td>${gcashRes.length}</td>
+                                <td>${formatCurrency(gcashRevenue)}</td>
+                                <td>${totalRevenue > 0 ? Math.round(gcashRevenue / totalRevenue * 100) : 0}%</td>
+                            </tr>
+                            <tr>
                                 <td><strong>MariBank</strong></td>
                                 <td>${maribankRes.length}</td>
                                 <td>${formatCurrency(maribankRevenue)}</td>
@@ -2945,7 +2957,19 @@
             if (hint) {
                 hint.textContent = isCash
                     ? 'Any valid ID (school, company, government). Bring the same one to the venue.'
-                    : 'A clear screenshot of your MariBank payment.';
+                    : 'A clear screenshot of your ' + (method === 'gcash' ? 'GCash' : 'MariBank') + ' payment.';
+            }
+
+            var payNumber = document.getElementById('payNumber');
+            var payName = document.getElementById('payName');
+            if (payNumber && payName && !isCash) {
+                if (method === 'gcash') {
+                    payNumber.textContent = '0931 203 2087';
+                    payName.textContent = 'Don Melton C. (GCash)';
+                } else {
+                    payNumber.textContent = '10730210780';
+                    payName.textContent = 'Don Melton Camaongay (MariBank)';
+                }
             }
         },
 
