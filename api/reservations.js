@@ -41,10 +41,12 @@ module.exports = async (req, res) => {
       if (!r.id || !r.confirmationCode || !r.playerId || !r.courtId || !r.date || !r.slots) {
         return res.status(400).json({ error: 'Missing required fields' });
       }
-      if (![1, 2, 3, 4, 5].includes(r.courtId)) {
+      // Bookable courts only. Table tennis (4, 5) is withdrawn for now; add
+      // the ids back here and to CONFIG.courts in js/app.js to restore it.
+      if (![1, 2, 3].includes(r.courtId)) {
         return res.status(400).json({ error: 'Invalid court' });
       }
-      if (!['pickleball', 'badminton', 'table-tennis'].includes(r.sport || 'pickleball')) {
+      if (!['pickleball', 'badminton'].includes(r.sport || 'pickleball')) {
         return res.status(400).json({ error: 'Invalid sport' });
       }
       if (!/^\d{4}-\d{2}-\d{2}$/.test(r.date)) {

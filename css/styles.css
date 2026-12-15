@@ -1462,6 +1462,18 @@ tbody tr:hover { background: var(--gray-50); }
     font-size: 13px;
     color: var(--gray-500);
 }
+.promo-note {
+    margin-top: 12px;
+    padding: 10px 14px;
+    border-left: 3px solid var(--gold);
+    background: rgba(201, 168, 76, 0.10);
+    border-radius: 0 var(--radius) var(--radius) 0;
+    font-size: 13px;
+    color: var(--gray-700);
+    line-height: 1.5;
+}
+.promo-note small { color: var(--gray-500); }
+
 /* --- Open Play --- */
 .op-section {
     margin-top: 28px;

@@ -10,7 +10,11 @@
         courts: [
             { id: 1, name: 'Court 1', type: 'pickleball', label: 'Pickleball' },
             { id: 2, name: 'Court 2', type: 'pickleball', label: 'Pickleball' },
-            { id: 3, name: 'Court 3', type: 'dual', label: 'Pickleball / Badminton', sports: ['pickleball', 'badminton'] },
+            { id: 3, name: 'Court 3', type: 'dual', label: 'Pickleball / Badminton', sports: ['pickleball', 'badminton'] }
+        ],
+        // Not bookable, but kept so historic bookings and blocked slots still
+        // show a real name instead of falling back to "Court 4".
+        retiredCourts: [
             { id: 4, name: 'Table 1', type: 'table-tennis', label: 'Table Tennis' },
             { id: 5, name: 'Table 2', type: 'table-tennis', label: 'Table Tennis' }
         ],
@@ -24,6 +28,20 @@
             '2026-09-18': { start: 16, end: 24 },
             '2026-09-21': { start: 16, end: 24 }
         },
+        // Limited-run offers. A promo both opens its hours on matching dates
+        // and prices them, so the extra slots and their rate stay in step.
+        // weekdays uses JS getDay(): 0 = Sunday ... 6 = Saturday.
+        promos: [
+            {
+                label: 'Holiday Rate',
+                from: '2026-12-16',
+                to: '2027-01-01',
+                weekdays: [1, 2, 3, 4, 5],
+                hours: [16, 17],
+                sports: ['pickleball'],
+                rate: 200
+            }
+        ],
         rates: {
             pickleball: 300,
             badminton: 300,
@@ -102,9 +120,36 @@
         return d.getDay() === 0 || d.getDay() === 6;
     }
 
+    // Promos that cover a date, regardless of hour or sport.
+    function promosForDate(dateStr) {
+        if (!dateStr) return [];
+        var dow = new Date(dateStr + 'T00:00:00').getDay();
+        return (CONFIG.promos || []).filter(function (p) {
+            return dateStr >= p.from && dateStr <= p.to && p.weekdays.indexOf(dow) >= 0;
+        });
+    }
+
+    function promoFor(dateStr, hour, sport) {
+        return promosForDate(dateStr).find(function (p) {
+            return p.hours.indexOf(hour) >= 0
+                && p.sports.indexOf(sport || 'pickleball') >= 0;
+        }) || null;
+    }
+
     function getSchedule(dateStr) {
-        return CONFIG.scheduleExceptions[dateStr]
+        var sched = CONFIG.scheduleExceptions[dateStr]
             || (isWeekend(dateStr) ? CONFIG.schedule.weekend : CONFIG.schedule.weekday);
+
+        // A promo opens its own hours, so pull the start earlier when needed
+        // rather than requiring a matching scheduleExceptions entry per date.
+        var promos = promosForDate(dateStr);
+        if (promos.length === 0) return sched;
+
+        var earliest = sched.start;
+        promos.forEach(function (p) {
+            p.hours.forEach(function (h) { if (h < earliest) earliest = h; });
+        });
+        return earliest < sched.start ? { start: earliest, end: sched.end } : sched;
     }
 
     function getAvailableHours(dateStr) {
@@ -115,12 +160,31 @@
     }
 
     function getCourtConfig(courtId) {
-        return CONFIG.courts.find(function(c) { return c.id === courtId; });
+        return CONFIG.courts.find(function(c) { return c.id === courtId; })
+            || (CONFIG.retiredCourts || []).find(function(c) { return c.id === courtId; });
     }
 
     function getCourtName(courtId) {
         var c = getCourtConfig(courtId);
         return c ? c.name : 'Court ' + courtId;
+    }
+
+    // Banner for any promo that has not finished yet, so the rates card does
+    // not quietly disagree with what the booking grid charges.
+    function activePromoNote() {
+        var today = todayStr();
+        var live = (CONFIG.promos || []).filter(function (p) { return p.to >= today; });
+        if (live.length === 0) return '';
+        return live.map(function (p) {
+            var hrs = p.hours.slice().sort(function (a, b) { return a - b; });
+            var sports = p.sports.map(formatSport).join(' / ');
+            return '<div class="promo-note">' +
+                '<strong>' + escapeHtml(p.label) + '</strong> &mdash; ' +
+                sports + ' at <strong>&#8369;' + p.rate + '/hr</strong>, ' +
+                formatHour(hrs[0]) + ' to ' + formatHour(hrs[hrs.length - 1] + 1) +
+                '<br><small>Weekdays, ' + formatDate(p.from) + ' to ' + formatDate(p.to) + '</small>' +
+            '</div>';
+        }).join('');
     }
 
     function formatSport(sport) {
@@ -129,7 +193,11 @@
         return sport.charAt(0).toUpperCase() + sport.slice(1);
     }
 
-    function getRate(hour, courtId, sport) {
+    // dateStr is required for promo pricing; without it the base rate applies.
+    function getRate(hour, courtId, sport, dateStr) {
+        var promo = promoFor(dateStr, hour, sport);
+        if (promo) return promo.rate;
+
         var court = getCourtConfig(courtId);
         var isPeak = hour >= CONFIG.rates.peakStart;
         if (court) {
@@ -791,11 +859,11 @@
                     cellContent = isPending ? 'Reserved' : 'Booked';
                 } else if (isSelected) {
                     cls += ' bg-selected';
-                    cellContent = '&#8369;' + getRate(h, col.courtId, col.sport);
+                    cellContent = '&#8369;' + getRate(h, col.courtId, col.sport, dateStr);
                     clickable = true;
                 } else {
                     cls += ' bg-free';
-                    cellContent = '&#8369;' + getRate(h, col.courtId, col.sport);
+                    cellContent = '&#8369;' + getRate(h, col.courtId, col.sport, dateStr);
                     clickable = true;
                 }
                 html += '<td class="' + cls + '"' + (clickable ? ' onclick="window.PKL.gridSelectSlot(' + col.courtId + ',' + h + ',\'' + col.sport + '\')"' : '') + '>' + cellContent + '</td>';
@@ -808,7 +876,7 @@
         if (booking.court && booking.date === dateStr && booking.slots.length > 0) {
             var sortedSlots = booking.slots.slice().sort(function(a, b) { return a - b; });
             var subtotal = 0;
-            sortedSlots.forEach(function(h) { subtotal += getRate(h, booking.court, booking.sport); });
+            sortedSlots.forEach(function(h) { subtotal += getRate(h, booking.court, booking.sport, dateStr); });
             var disc = getDiscount(sortedSlots.length);
             var discAmt = Math.round(subtotal * disc);
             var total = subtotal - discAmt;
@@ -940,9 +1008,8 @@
                         '<div class="rate-row"><span>Court 1 <small>Pickleball</small></span><span><strong>&#8369;300</strong>/hr</span></div>' +
                         '<div class="rate-row"><span>Court 2 <small>Pickleball</small></span><span><strong>&#8369;300</strong>/hr</span></div>' +
                         '<div class="rate-row"><span>Court 3 <small>Pickleball / Badminton</small></span><span><strong>&#8369;300</strong>/hr</span></div>' +
-                        '<div class="rate-row"><span>Table 1 <small>Table Tennis</small></span><span><strong>&#8369;120-200</strong>/hr</span></div>' +
-                        '<div class="rate-row"><span>Table 2 <small>Table Tennis</small></span><span><strong>&#8369;120-200</strong>/hr</span></div>' +
                     '</div>' +
+                    activePromoNote() +
                                     '</div>' +
                 '<div class="about-card"><h3>&#128347; Hours of Operation</h3>' +
                     '<div class="hours-list">' +
@@ -974,7 +1041,7 @@
                     '<a href="https://maps.app.goo.gl/S8fPwLjrYJn6UCsZA" target="_blank" rel="noopener" class="btn btn-outline btn-sm mt-1">&#128204; Directions</a></div>' +
                 '</div>' +
                 '<div class="about-card"><h3>&#127970; Facilities</h3>' +
-                    '<div class="facilities-tags"><span>&#127934; 3 Courts</span><span>&#127955; 2 Table Tennis</span></div>' +
+                    '<div class="facilities-tags"><span>&#127934; 3 Courts</span><span>&#127952; Pickleball</span><span>&#127992; Badminton</span></div>' +
                 '</div>' +
                 '<div class="about-card"><h3>&#128222; Contact Us</h3>' +
                     '<p style="font-size:14px; color:var(--gray-600); margin-bottom:12px;">For inquiries, reservations, or assistance:</p>' +
@@ -990,7 +1057,7 @@
         html += '<div class="about-card mt-3"><h3>&#10067; Frequently Asked Questions</h3>' +
             '<div class="faq-list" style="max-width:100%;">' +
                 '<div class="faq-item" onclick="this.classList.toggle(\'open\')"><div class="faq-question"><span>How do I book a court or table?</span><span class="faq-toggle">+</span></div><div class="faq-answer"><p>Select your preferred facility from the Book tab, pick a date, choose your time slots, then proceed to checkout. Enter your details, select a payment method, and confirm your booking.</p></div></div>' +
-                '<div class="faq-item" onclick="this.classList.toggle(\'open\')"><div class="faq-question"><span>How much does it cost to play?</span><span class="faq-toggle">+</span></div><div class="faq-answer"><p>Pickleball: &#8369;300/hr. Badminton: &#8369;300/hr. Table Tennis: Off-Peak &#8369;120/hr, Peak &#8369;200/hr (peak hours are 6 PM onwards).</p></div></div>' +
+                '<div class="faq-item" onclick="this.classList.toggle(\'open\')"><div class="faq-question"><span>How much does it cost to play?</span><span class="faq-toggle">+</span></div><div class="faq-answer"><p>Pickleball: &#8369;300/hr. Badminton: &#8369;300/hr. From 16 December to 1 January, pickleball is &#8369;200/hr for the 4:00 PM to 6:00 PM slots on weekdays.</p></div></div>' +
                 '<div class="faq-item" onclick="this.classList.toggle(\'open\')"><div class="faq-question"><span>What payment methods are accepted?</span><span class="faq-toggle">+</span></div><div class="faq-answer"><p>We accept GCash, MariBank and Cash. For GCash or MariBank, send payment to the account shown at checkout and upload your receipt. For Cash, pay at the venue and upload any valid ID to hold your slot.</p></div></div>' +
                 '<div class="faq-item" onclick="this.classList.toggle(\'open\')"><div class="faq-question"><span>How do I join open play?</span><span class="faq-toggle">+</span></div><div class="faq-answer"><p>Kepler Insight Pickleball Club organizes open play and other activities through Reclub. Join with club code <strong>O737V</strong>, or <a href="https://reclub.co/clubs/@kepler-insight-pickleball-club" target="_blank" rel="noopener">open the club on Reclub</a>. Open play is separate from booking a court here &mdash; use Reclub to see sessions and sign up.</p></div></div>' +
                 '<div class="faq-item" onclick="this.classList.toggle(\'open\')"><div class="faq-question"><span>Can I cancel or reschedule my booking?</span><span class="faq-toggle">+</span></div><div class="faq-answer"><p>Please contact us at 0931 203 2087 or email booking@keplerinsightschool.com. Booking modifications are subject to availability. Payments are non-refundable.</p></div></div>' +
@@ -1216,7 +1283,7 @@
             const booked = Data.isSlotBooked(court, date, h);
             const blocked = Data.isSlotBlocked(court, date, h);
             const selected = slots.includes(h);
-            const rate = getRate(h, court, State.booking.sport);
+            const rate = getRate(h, court, State.booking.sport, date);
             const label = getRateLabel(h, court, State.booking.sport);
 
             let cls = 'timeslot';
@@ -1271,7 +1338,7 @@
             html += `<div class="price-breakdown">`;
             let subtotal = 0;
             sortedSlots.forEach(h => {
-                const rate = getRate(h, court, State.booking.sport);
+                const rate = getRate(h, court, State.booking.sport, date);
                 subtotal += rate;
                 html += `<div class="breakdown-item">
                     <span>${formatHour(h)} – ${formatHour(h + 1)} (${getRateLabel(h, court, State.booking.sport)})</span>
@@ -1327,7 +1394,7 @@
 
         const sortedSlots = [...slots].sort((a, b) => a - b);
         let subtotal = 0;
-        sortedSlots.forEach(h => subtotal += getRate(h, court, State.booking.sport));
+        sortedSlots.forEach(h => subtotal += getRate(h, court, State.booking.sport, date));
         const disc = getDiscount(slots.length);
         const discAmt = Math.round(subtotal * disc);
         const total = subtotal - discAmt;
@@ -1635,7 +1702,7 @@
             },
             {
                 q: 'How much does it cost to play?',
-                a: 'Pickleball: ₱300/hr. Badminton: ₱300/hr. Table Tennis: Off-Peak ₱120/hr, Peak ₱200/hr (peak hours are 6 PM onwards).'
+                a: 'Pickleball: ₱300/hr. Badminton: ₱300/hr. From 16 December to 1 January, pickleball is ₱200/hr for the 4:00 PM to 6:00 PM slots, Monday to Friday. Table tennis is unavailable at the moment.'
             },
             {
                 q: 'How do I join open play?',
@@ -2069,7 +2136,7 @@
 
             <div class="card">
                 <div class="schedule-scroll">
-                <div class="schedule-grid">
+                <div class="schedule-grid" style="grid-template-columns:80px repeat(${CONFIG.courts.length},1fr); min-width:${120 + CONFIG.courts.length * 110}px;">
                     <div class="schedule-header">Time</div>
                     ${CONFIG.courts.map(c => `<div class="schedule-header">${c.name}</div>`).join('')}
                     ${hours.map(h => {
@@ -3028,7 +3095,7 @@
                 return;
             }
 
-            const slotData = slots.map(h => ({ hour: h, rate: getRate(h, court, State.booking.sport) }));
+            const slotData = slots.map(h => ({ hour: h, rate: getRate(h, court, State.booking.sport, date) }));
             const subtotal = slotData.reduce((s, sl) => s + sl.rate, 0);
             const disc = getDiscount(slots.length);
             const discAmt = Math.round(subtotal * disc);
@@ -3774,7 +3841,7 @@
                 });
                 slotsHtml += '</div>';
 
-                var total = editSlots.length * getRate(editSlots[0] || hours[0], editCourtId, editSport);
+                var total = editSlots.length * getRate(editSlots[0] || hours[0], editCourtId, editSport, editDate);
                 UI.showModal('Edit Booking', `
                     <div class="summary-row"><span class="label">Player</span><span class="value">${player ? escapeHtml(player.fullName) : 'Unknown'}</span></div>
                     <div class="summary-row"><span class="label">Date</span><span class="value">
@@ -3842,7 +3909,7 @@
             var date = window.PKL._editDate;
             var courtId = window.PKL._editCourtId;
             var sport = window.PKL._editSport;
-            var formattedSlots = slots.map(function(h) { return { hour: h, rate: getRate(h, courtId, sport) }; });
+            var formattedSlots = slots.map(function(h) { return { hour: h, rate: getRate(h, courtId, sport, date) }; });
             var totalAmount = 0;
             formattedSlots.forEach(function(s) { totalAmount += s.rate; });
             try {
