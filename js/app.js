@@ -778,6 +778,18 @@
         else if (tab === 'photos') renderPhotosTab(content);
     }
 
+    // A dual column has no single sport, so its two sports can price
+    // differently once a promo covers only one of them. Show the span rather
+    // than a figure that checkout would then contradict.
+    function gridCellRate(hour, col, dateStr) {
+        var court = getCourtConfig(col.courtId);
+        var sports = (court && court.sports) ? court.sports : [col.sport];
+        var rates = sports.map(function (s) { return getRate(hour, col.courtId, s, dateStr); });
+        var lo = Math.min.apply(null, rates);
+        var hi = Math.max.apply(null, rates);
+        return lo === hi ? '&#8369;' + lo : '&#8369;' + lo + '-' + hi;
+    }
+
     function renderBookTab(content) {
         var dateStr = State.bookingDate || todayStr();
         var hours = getAvailableHours(dateStr);
@@ -859,11 +871,11 @@
                     cellContent = isPending ? 'Reserved' : 'Booked';
                 } else if (isSelected) {
                     cls += ' bg-selected';
-                    cellContent = '&#8369;' + getRate(h, col.courtId, col.sport, dateStr);
+                    cellContent = gridCellRate(h, col, dateStr);
                     clickable = true;
                 } else {
                     cls += ' bg-free';
-                    cellContent = '&#8369;' + getRate(h, col.courtId, col.sport, dateStr);
+                    cellContent = gridCellRate(h, col, dateStr);
                     clickable = true;
                 }
                 html += '<td class="' + cls + '"' + (clickable ? ' onclick="window.PKL.gridSelectSlot(' + col.courtId + ',' + h + ',\'' + col.sport + '\')"' : '') + '>' + cellContent + '</td>';
