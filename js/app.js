@@ -36,7 +36,7 @@
                 label: 'Holiday Rate',
                 from: '2026-12-16',
                 to: '2027-01-01',
-                weekdays: [1, 2, 3, 4, 5],
+                weekdays: [0, 1, 2, 3, 4, 5, 6],
                 hours: [16, 17],
                 sports: ['pickleball', 'badminton'],
                 rate: 200
@@ -169,6 +169,17 @@
         return c ? c.name : 'Court ' + courtId;
     }
 
+    // Derived from the promo's own weekdays so the wording can never claim a
+    // different set of days from the one actually priced.
+    function promoDaysLabel(p) {
+        var days = p.weekdays.slice().sort();
+        var DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        if (days.length === 7) return 'Every day';
+        if (String(days) === String([1, 2, 3, 4, 5])) return 'Weekdays';
+        if (String(days) === String([0, 6])) return 'Weekends';
+        return days.map(function (d) { return DAY[d]; }).join(', ');
+    }
+
     // Banner for any promo that has not finished yet, so the rates card does
     // not quietly disagree with what the booking grid charges.
     function activePromoNote() {
@@ -182,7 +193,7 @@
                 '<strong>' + escapeHtml(p.label) + '</strong> &mdash; ' +
                 sports + ' at <strong>&#8369;' + p.rate + '/hr</strong>, ' +
                 formatHour(hrs[0]) + ' to ' + formatHour(hrs[hrs.length - 1] + 1) +
-                '<br><small>Weekdays, ' + formatDate(p.from) + ' to ' + formatDate(p.to) + '</small>' +
+                '<br><small>' + promoDaysLabel(p) + ', ' + formatDate(p.from) + ' to ' + formatDate(p.to) + '</small>' +
             '</div>';
         }).join('');
     }
@@ -1069,7 +1080,7 @@
         html += '<div class="about-card mt-3"><h3>&#10067; Frequently Asked Questions</h3>' +
             '<div class="faq-list" style="max-width:100%;">' +
                 '<div class="faq-item" onclick="this.classList.toggle(\'open\')"><div class="faq-question"><span>How do I book a court or table?</span><span class="faq-toggle">+</span></div><div class="faq-answer"><p>Select your preferred facility from the Book tab, pick a date, choose your time slots, then proceed to checkout. Enter your details, select a payment method, and confirm your booking.</p></div></div>' +
-                '<div class="faq-item" onclick="this.classList.toggle(\'open\')"><div class="faq-question"><span>How much does it cost to play?</span><span class="faq-toggle">+</span></div><div class="faq-answer"><p>Pickleball: &#8369;300/hr. Badminton: &#8369;300/hr. From 16 December to 1 January, all courts are &#8369;200/hr for the 4:00 PM to 6:00 PM slots on weekdays.</p></div></div>' +
+                '<div class="faq-item" onclick="this.classList.toggle(\'open\')"><div class="faq-question"><span>How much does it cost to play?</span><span class="faq-toggle">+</span></div><div class="faq-answer"><p>Pickleball: &#8369;300/hr. Badminton: &#8369;300/hr. From 16 December to 1 January, all courts are &#8369;200/hr for the 4:00 PM to 6:00 PM slots, every day.</p></div></div>' +
                 '<div class="faq-item" onclick="this.classList.toggle(\'open\')"><div class="faq-question"><span>What payment methods are accepted?</span><span class="faq-toggle">+</span></div><div class="faq-answer"><p>We accept GCash, MariBank and Cash. For GCash or MariBank, send payment to the account shown at checkout and upload your receipt. For Cash, pay at the venue and upload any valid ID to hold your slot.</p></div></div>' +
                 '<div class="faq-item" onclick="this.classList.toggle(\'open\')"><div class="faq-question"><span>How do I join open play?</span><span class="faq-toggle">+</span></div><div class="faq-answer"><p>Kepler Insight Pickleball Club organizes open play and other activities through Reclub. Join with club code <strong>O737V</strong>, or <a href="https://reclub.co/clubs/@kepler-insight-pickleball-club" target="_blank" rel="noopener">open the club on Reclub</a>. Open play is separate from booking a court here &mdash; use Reclub to see sessions and sign up.</p></div></div>' +
                 '<div class="faq-item" onclick="this.classList.toggle(\'open\')"><div class="faq-question"><span>Can I cancel or reschedule my booking?</span><span class="faq-toggle">+</span></div><div class="faq-answer"><p>Please contact us at 0931 203 2087 or email booking@keplerinsightschool.com. Booking modifications are subject to availability. Payments are non-refundable.</p></div></div>' +
@@ -1714,7 +1725,7 @@
             },
             {
                 q: 'How much does it cost to play?',
-                a: 'Pickleball: ₱300/hr. Badminton: ₱300/hr. From 16 December to 1 January, all courts are ₱200/hr for the 4:00 PM to 6:00 PM slots, Monday to Friday. Table tennis is unavailable at the moment.'
+                a: 'Pickleball: ₱300/hr. Badminton: ₱300/hr. From 16 December to 1 January, all courts are ₱200/hr for the 4:00 PM to 6:00 PM slots, every day including weekends. Table tennis is unavailable at the moment.'
             },
             {
                 q: 'How do I join open play?',
