@@ -2494,10 +2494,14 @@ footer p:last-child { margin-top: 4px; color: var(--gray-500); }
     .co-amount { font-size: 15px; }
     .checkout-title { font-size: 22px; }
 
-    /* Three courts fit a phone once the time labels are compact, so drop the
-       minimum width and let the table use the full screen instead of
-       scrolling sideways. */
-    .book-grid { min-width: 0; }
+    /* Auto table layout refuses to shrink a column below its content's
+       min-width, which held the table at 431px inside a 343px screen. Fixed
+       layout makes the declared widths win and lets content wrap instead. */
+    .book-grid { min-width: 0; table-layout: fixed; }
+    .bg-time-header, .bg-time-cell { width: 74px; }
+    .bg-time-cell { white-space: normal; }
+    .bg-court-header, .bg-cell { overflow-wrap: anywhere; }
+
     .time-full { display: none; }
     .time-short { display: inline; }
 
