@@ -1804,7 +1804,8 @@ tbody tr:hover { background: var(--gray-50); }
     width: 100%;
     border-collapse: collapse;
     background: var(--white);
-    min-width: 640px;
+    /* Sized for the current three courts; raise it if more are added back. */
+    min-width: 480px;
 }
 .book-grid th, .book-grid td {
     text-align: center;
@@ -1834,6 +1835,7 @@ tbody tr:hover { background: var(--gray-50); }
 .bg-court-header strong { display: block; font-size: 14px; }
 .bg-court-header small { display: block; font-size: 10px; opacity: 0.8; margin-top: 2px; }
 .bg-rate { color: var(--gold-light); font-weight: 600; }
+.time-short { display: none; }
 .bg-time-cell {
     font-family: var(--font-heading);
     font-size: 12px;
@@ -2492,10 +2494,18 @@ footer p:last-child { margin-top: 4px; color: var(--gray-500); }
     .co-amount { font-size: 15px; }
     .checkout-title { font-size: 22px; }
 
-    .book-grid { min-width: 580px; }
-    .bg-cell { font-size: 11px; padding: 6px 2px; min-height: 38px; }
-    .bg-court-header { font-size: 11px; padding: 6px 2px; }
-    .bg-time-cell { font-size: 11px; padding: 6px 4px; }
+    /* Three courts fit a phone once the time labels are compact, so drop the
+       minimum width and let the table use the full screen instead of
+       scrolling sideways. */
+    .book-grid { min-width: 0; }
+    .time-full { display: none; }
+    .time-short { display: inline; }
+
+    .bg-cell { font-size: 12px; padding: 10px 2px !important; min-height: 38px; }
+    .bg-court-header { font-size: 11px; padding: 8px 3px; }
+    .bg-court-header strong { font-size: 12px; }
+    .bg-court-header small { font-size: 9px; line-height: 1.25; }
+    .bg-time-cell { font-size: 11px; padding: 10px 4px !important; }
 
     .btn { min-height: 44px; }
     .btn-sm { min-height: 40px; }

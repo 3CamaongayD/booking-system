@@ -111,6 +111,22 @@
         return h > 12 ? `${h - 12}:00 PM` : `${h}:00 AM`;
     }
 
+    // "4-5 PM" / "11 PM-12 AM". The full form is too wide to fit three court
+    // columns on a phone without horizontal scrolling.
+    function formatHourRangeShort(h) {
+        function part(x) {
+            var n = x % 24;
+            if (n === 0) return { n: 12, m: 'AM' };
+            if (n === 12) return { n: 12, m: 'PM' };
+            return n > 12 ? { n: n - 12, m: 'PM' } : { n: n, m: 'AM' };
+        }
+        var a = part(h);
+        var b = part(h + 1);
+        return a.m === b.m
+            ? a.n + '-' + b.n + ' ' + a.m
+            : a.n + ' ' + a.m + '-' + b.n + ' ' + b.m;
+    }
+
     function formatCurrency(amount) {
         return '₱' + amount.toLocaleString('en-PH', { minimumFractionDigits: 2 });
     }
@@ -854,7 +870,10 @@
         var nowHour = new Date().getHours();
         var isToday = dateStr === todayStr();
         hours.forEach(function(h) {
-            html += '<tr><td class="bg-time-cell">' + formatHour(h) + '-' + formatHour(h + 1) + '</td>';
+            html += '<tr><td class="bg-time-cell">' +
+                '<span class="time-full">' + formatHour(h) + '-' + formatHour(h + 1) + '</span>' +
+                '<span class="time-short">' + formatHourRangeShort(h) + '</span>' +
+            '</td>';
             gridCols.forEach(function(col) {
                 var isPast = isToday && h < nowHour;
                 var booked = Data.isSlotBooked(col.courtId, dateStr, h);
